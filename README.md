@@ -1,212 +1,281 @@
-# Binance API Client
+# 🤖 AI Trading Bot для Binance Futures
 
-Полнофункциональный клиент для работы с Binance API на Python.
+Полнофункциональный AI-торговый бот для криптовалютных фьючерсов Binance с поддержкой машинного обучения, анализа новостей и автоматической торговли.
 
 ## 🚀 Возможности
 
-- ✅ Получение рыночных данных (цены, статистика, исторические данные)
-- ✅ Управление аккаунтом (балансы, информация)
-- ✅ Торговые операции (создание, отмена ордеров)
-- ✅ Безопасная работа с API ключами
-- ✅ Поддержка тестовой сети
-- ✅ Обработка ошибок и исключений
-- ✅ Подробные примеры использования
+- ✅ **Binance Futures API** - полная поддержка REST и WebSocket
+- ✅ **Сбор данных** - OHLCV, funding rate, open interest в TimescaleDB
+- ✅ **Стратегии** - EMA, RSI, Bollinger Bands, ML-модели
+- ✅ **Risk Management** - ATR-размер позиций, стоп-лоссы, лимиты
+- ✅ **NLP анализ** - анализ новостей и тональности
+- ✅ **Dashboard** - Streamlit интерфейс с графиками
+- ✅ **Telegram уведомления** - алерты и отчеты
+- ✅ **Backtesting** - тестирование стратегий на истории
+- ✅ **Self-Learning** - RL обучение и адаптация
 
 ## 📦 Установка
 
-1. Клонируйте репозиторий или скачайте файлы
-2. Установите зависимости:
+### Локальная разработка
 
+1. **Клонируйте репозиторий:**
+```bash
+git clone https://github.com/zanibekDK/binance-api-client.git
+cd binance-api-client
+```
+
+2. **Установите зависимости:**
 ```bash
 pip install -r requirements.txt
 ```
 
-## 🔑 Настройка API ключей
-
-### Способ 1: Прямая настройка в коде
-API ключи уже настроены в файле `config.py`:
-
-```python
-# В config.py уже указаны ваши ключи
-api_key = 'jXbInhVfQD6n9UAsZekO026YnR06Dr0PztdrjsEDKUnqqZY45E1hgh7Vs8VxhBl2'
-api_secret = 'CTFM0MSFVtR0pzu3hBuV0Fplh8LU74U9ULVNkwzpU1msO4XHW8b2GWTmICWtKwFR'
+3. **Настройте переменные окружения:**
+```bash
+cp .env.example .env
+# Отредактируйте .env файл с вашими API ключами
 ```
 
-### Способ 2: Переменные окружения (рекомендуется)
-Создайте файл `.env` в корне проекта:
+4. **Запустите PostgreSQL/TimescaleDB:**
+```bash
+# Через Docker
+docker run -d --name timescaledb \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_DB=trading \
+  -p 5432:5432 \
+  timescale/timescaledb:latest-pg14
+```
 
-```env
-BINANCE_API_KEY=ваш_api_ключ
-BINANCE_API_SECRET=ваш_api_секрет
+5. **Инициализируйте БД:**
+```bash
+python src/db/init_db.py
+```
+
+6. **Запустите бота:**
+```bash
+python main.py
+```
+
+### Docker Compose (рекомендуется)
+
+1. **Настройте .env файл:**
+```bash
+cp .env.example .env
+# Добавьте ваши API ключи в .env
+```
+
+2. **Запустите все сервисы:**
+```bash
+docker-compose up -d
+```
+
+3. **Проверьте логи:**
+```bash
+docker-compose logs -f app
 ```
 
 ## 🎯 Быстрый старт
 
-### Базовое использование
-
+### 1. Тестирование соединения
 ```python
-from binance_client import BinanceClient
+from src.market.connector import BinanceFuturesClient
 
-# Создаем клиент
-client = BinanceClient()
-
-# Получаем цену BTC
-btc_price = client.get_ticker_price('BTCUSDT')
-print(f"Цена BTC: ${btc_price['price']}")
-
-# Получаем статистику за 24 часа
-stats = client.get_24hr_ticker('BTCUSDT')
-print(f"Изменение за 24ч: {stats['priceChangePercent']}%")
+client = BinanceFuturesClient()
+print(client.ping())  # Проверка соединения
 ```
 
-### Получение рыночных данных
-
+### 2. Сбор данных
 ```python
-# Получение всех торговых пар
-all_prices = client.get_ticker_price()
+from src.data.collector import DataCollector
+from src.db.database import SessionLocal
 
-# Получение исторических данных
-klines = client.get_klines('BTCUSDT', '1h', limit=24)
-for kline in klines:
-    print(f"Время: {kline[0]}, Цена: {kline[4]}")
+collector = DataCollector()
+with SessionLocal() as db:
+    # Собираем свечи BTCUSDT
+    klines = collector.collect_klines("BTCUSDT", "1h", 100)
+    collector.save_klines(db, "BTCUSDT", klines)
+    print(f"Сохранено {len(klines)} свечей")
 ```
 
-### Работа с аккаунтом
-
+### 3. Запуск стратегии
 ```python
-# Получение информации об аккаунте
-account = client.get_account_info()
-print(f"Тип аккаунта: {account['accountType']}")
+from src.strategy.engine import StrategyEngine
+from src.strategy.ema_strategy import EMAStrategy
 
-# Получение балансов
-balances = client.get_balance()
-for balance in balances:
-    if float(balance['free']) > 0:
-        print(f"{balance['asset']}: {balance['free']}")
+# Создаем движок стратегий
+engine = StrategyEngine()
+engine.register(EMAStrategy(fast_period=12, slow_period=26))
+
+# Получаем сигналы
+market_state = {"klines": klines, "symbol": "BTCUSDT"}
+signals = engine.run(market_state)
+print(f"Получено сигналов: {len(signals)}")
 ```
 
-### Торговые операции
-
-```python
-# Создание лимитного ордера на покупку
-order = client.create_order(
-    symbol='BTCUSDT',
-    side='BUY',
-    order_type='LIMIT',
-    quantity=0.001,
-    price=30000,
-    time_in_force='GTC'
-)
-
-# Получение открытых ордеров
-open_orders = client.get_open_orders('BTCUSDT')
-
-# Отмена ордера
-if open_orders:
-    cancel_result = client.cancel_order('BTCUSDT', open_orders[0]['orderId'])
-```
-
-## 📊 Примеры использования
-
-Запустите файл с примерами:
-
+### 4. Dashboard
 ```bash
-python examples.py
+# Запустите Streamlit dashboard
+streamlit run src/dashboard/app.py
 ```
 
-Этот скрипт покажет:
-- Проверку соединения с сервером
-- Получение рыночных данных
-- Информацию об аккаунте
-- Историю ордеров
-- И многое другое
+## 📊 Архитектура
+
+```
+src/
+├── market/          # Binance Futures API
+├── data/            # Сбор и хранение данных
+├── strategy/        # Торговые стратегии
+├── risk/            # Управление рисками
+├── execution/       # Исполнение ордеров
+├── nlp/             # NLP анализ новостей
+├── backtest/        # Тестирование стратегий
+├── rl/              # Self-learning
+├── dashboard/       # Streamlit UI
+├── db/              # База данных
+└── config/          # Конфигурация
+```
 
 ## 🔧 Конфигурация
 
-### Переключение на тестовую сеть
+### Переменные окружения (.env)
+
+```env
+# Binance API
+BINANCE_API_KEY=your_api_key
+BINANCE_API_SECRET=your_secret
+BINANCE_USE_TESTNET=true
+
+# Database
+DATABASE_URL=postgresql://user:pass@localhost:5432/trading
+
+# OpenAI для NLP
+OPENAI_API_KEY=your_openai_key
+
+# Telegram уведомления
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+```
+
+### Настройка стратегий
 
 ```python
-from config import config
+# EMA стратегия
+strategy = EMAStrategy(fast_period=12, slow_period=26)
 
-# Включить тестовую сеть
-config.set_testnet(True)
-
-# Создать клиент с тестовой сетью
-client = BinanceClient()
+# Risk Manager
+risk_manager = RiskManager(RiskLimits(
+    daily_max_loss=-0.05,  # -5% в день
+    max_leverage=5,
+    per_trade_risk=0.01    # 1% на сделку
+))
 ```
 
-### Проверка API ключей
+## 📈 Мониторинг
 
+### Streamlit Dashboard
+- 📊 Живые графики цен
+- 📈 Funding rate история
+- 💰 Статистика PnL
+- 🔔 Алерты и уведомления
+
+### Telegram бот
+- 📱 Уведомления о сделках
+- 📊 Ежедневные отчеты
+- ⚠️ Алерты о рисках
+
+## 🧪 Тестирование
+
+### Backtesting
 ```python
-from config import config
+from src.backtest.engine import Backtester
 
-if config.validate_keys():
-    print("API ключи настроены корректно")
-else:
-    print("Ошибка: API ключи не настроены")
+backtester = Backtester()
+result = backtester.run(signals, prices)
+print(f"CAGR: {result.cagr:.2%}")
+print(f"Sharpe: {result.sharpe:.2f}")
+print(f"Max DD: {result.max_drawdown:.2%}")
 ```
 
-## 📚 API Методы
-
-### Публичные методы
-- `get_server_time()` - время сервера
-- `get_exchange_info()` - информация о бирже
-- `get_ticker_price(symbol)` - текущие цены
-- `get_24hr_ticker(symbol)` - статистика за 24 часа
-- `get_klines(symbol, interval, limit)` - исторические данные
-
-### Приватные методы (требуют API ключи)
-- `get_account_info()` - информация об аккаунте
-- `get_balance(asset)` - балансы
-- `create_order(...)` - создание ордера
-- `get_open_orders(symbol)` - открытые ордера
-- `cancel_order(symbol, order_id)` - отмена ордера
-- `get_order_history(symbol)` - история ордеров
-
-## ⚠️ Важные замечания
-
-1. **Безопасность**: Никогда не публикуйте ваши API ключи в открытом доступе
-2. **Тестирование**: Сначала тестируйте на тестовой сети
-3. **Лимиты**: Соблюдайте лимиты API запросов
-4. **Торговля**: Будьте осторожны с реальными торговыми операциями
-
-## 🛠️ Структура проекта
-
-```
-BINANCE/
-├── binance_client.py    # Основной клиент API
-├── config.py           # Конфигурация и ключи
-├── examples.py         # Примеры использования
-├── requirements.txt    # Зависимости
-└── README.md          # Документация
-```
-
-## 🐛 Обработка ошибок
-
+### Paper Trading
 ```python
-from binance_client import BinanceAPIError
-
-try:
-    result = client.get_ticker_price('INVALID_SYMBOL')
-except BinanceAPIError as e:
-    print(f"Ошибка API: {e}")
+# Включите testnet режим
+settings.use_testnet = True
 ```
 
-## 📞 Поддержка
+## 🛡️ Безопасность
 
-При возникновении проблем:
-1. Проверьте правильность API ключей
-2. Убедитесь в наличии интернет-соединения
-3. Проверьте лимиты API запросов
-4. Изучите документацию Binance API
+- 🔐 API ключи в .env файлах
+- 🚫 IP ограничения в Binance
+- ⚠️ Автоматическое отключение при подозрительной активности
+- 📊 Лимиты убытков и экспозиции
 
-## 🔗 Полезные ссылки
+## 📚 API Документация
 
-- [Официальная документация Binance API](https://binance-docs.github.io/apidocs/spot/en/)
-- [Тестовая сеть Binance](https://testnet.binance.vision/)
-- [API ключи в Binance](https://www.binance.com/en/my/settings/api-management)
+### Market Connector
+```python
+client = BinanceFuturesClient()
+
+# Публичные данные
+klines = client.klines("BTCUSDT", "1h", 100)
+funding = client.funding_rate("BTCUSDT")
+open_interest = client.open_interest("BTCUSDT")
+
+# Приватные операции
+account = client.account()
+positions = client.position_info("BTCUSDT")
+order = client.order("BTCUSDT", "BUY", "MARKET", quantity=0.001)
+```
+
+### Strategy Engine
+```python
+# Создание стратегии
+class MyStrategy(BaseStrategy):
+    def generate(self, market_state):
+        # Ваша логика
+        return [Signal(symbol="BTCUSDT", side="BUY", strength=0.8)]
+
+# Регистрация
+engine = StrategyEngine()
+engine.register(MyStrategy())
+```
+
+## 🚀 Развертывание
+
+### Production
+```bash
+# Соберите Docker образ
+docker build -t ai-trading-bot .
+
+# Запустите в production
+docker run -d --name trading-bot \
+  --env-file .env \
+  ai-trading-bot
+```
+
+### Мониторинг
+```bash
+# Логи
+docker logs -f trading-bot
+
+# Метрики
+docker stats trading-bot
+```
+
+## 🤝 Вклад в проект
+
+1. Fork репозитория
+2. Создайте feature branch
+3. Внесите изменения
+4. Создайте Pull Request
+
+## 📄 Лицензия
+
+MIT License - см. файл LICENSE
+
+## ⚠️ Отказ от ответственности
+
+Торговля криптовалютами связана с высокими рисками. Используйте на свой страх и риск. Авторы не несут ответственности за возможные убытки.
 
 ---
 
-**Удачной торговли! 🚀**
-
+**Удачной торговли! 🚀📈**
