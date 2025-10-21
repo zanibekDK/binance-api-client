@@ -67,6 +67,11 @@ class BinanceFuturesClient:
     def open_interest(self, symbol: str):
         params = {"symbol": symbol}
         return self._request("GET", "/futures/data/openInterestHist", params)
+    
+    def open_interest_stats(self, symbol: str):
+        """Альтернативный метод для open interest"""
+        params = {"symbol": symbol}
+        return self._request("GET", "/fapi/v1/openInterest", params)
 
     # Приватные (пример)
     def account(self):

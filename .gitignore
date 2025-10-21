@@ -143,6 +143,7 @@ Thumbs.db
 .env
 config_local.py
 secrets.py
+config.py
 
 # Логи
 *.log

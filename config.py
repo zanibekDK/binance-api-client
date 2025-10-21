@@ -9,8 +9,8 @@ class BinanceConfig:
     
     def __init__(self):
         # API ключи (можно задать через переменные окружения или напрямую)
-        self.api_key: str = os.getenv('BINANCE_API_KEY', 'jXbInhVfQD6n9UAsZekO026YnR06Dr0PztdrjsEDKUnqqZY45E1hgh7Vs8VxhBl2')
-        self.api_secret: str = os.getenv('BINANCE_API_SECRET', 'CTFM0MSFVtR0pzu3hBuV0Fplh8LU74U9ULVNkwzpU1msO4XHW8b2GWTmICWtKwFR')
+        self.api_key: str = os.getenv('BINANCE_API_KEY', '')
+        self.api_secret: str = os.getenv('BINANCE_API_SECRET', '')
         
         # Базовые URL для API
         self.base_url = 'https://api.binance.com'
